@@ -18,9 +18,15 @@ import {
   Trash2,
   Check,
   X,
+  Download,
+  Upload,
 } from "lucide-react";
 import { useEditor } from "../../context/EditorContext";
 import type { Project } from "../../types";
+import {
+  exportProjectToFile,
+  importProjectFromFile,
+} from "../../lib/project-file";
 
 /**
  * ProjectItem - Individual project in the list
@@ -157,6 +163,7 @@ export const ProjectSwitcher = () => {
     renameProject,
     deleteProject,
     switchProject,
+    importProject,
   } = useEditor();
 
   const [isOpen, setIsOpen] = useState(false);
@@ -164,6 +171,7 @@ export const ProjectSwitcher = () => {
   const [newProjectName, setNewProjectName] = useState("");
   const dropdownRef = useRef<HTMLDivElement>(null);
   const newProjectInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -204,6 +212,28 @@ export const ProjectSwitcher = () => {
       setIsCreating(false);
       setNewProjectName("");
     }
+  };
+
+  const handleSaveToFile = () => {
+    exportProjectToFile(activeProject);
+    setIsOpen(false);
+  };
+
+  const handleOpenFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const project = await importProjectFromFile(file);
+      importProject(project);
+      setIsOpen(false);
+    } catch (err) {
+      console.error("Failed to import project:", err);
+      alert(
+        err instanceof Error ? err.message : "Failed to import project file",
+      );
+    }
+    // Reset so the same file can be re-selected
+    e.target.value = "";
   };
 
   return (
@@ -250,6 +280,33 @@ export const ProjectSwitcher = () => {
                 canDelete={projects.length > 1}
               />
             ))}
+          </div>
+
+          {/* Save / Open file */}
+          <div className="border-t border-zinc-800 flex">
+            <button
+              onClick={handleSaveToFile}
+              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-800 transition-colors"
+              title="Save project to file"
+            >
+              <Download className="w-4 h-4" />
+              Save to File
+            </button>
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-800 transition-colors"
+              title="Open project from file"
+            >
+              <Upload className="w-4 h-4" />
+              Open File
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".appshots,.json"
+              onChange={handleOpenFile}
+              className="hidden"
+            />
           </div>
 
           {/* Create new project */}

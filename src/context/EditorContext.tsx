@@ -37,6 +37,7 @@ interface EditorContextType {
   renameProject: (id: string, name: string) => void;
   deleteProject: (id: string) => void;
   switchProject: (id: string) => void;
+  importProject: (project: Project) => void;
 
   // State
   isFontPickerOpen: boolean;
@@ -339,6 +340,19 @@ export const EditorProvider = ({ children }: { children: ReactNode }) => {
     if (!project) return;
 
     setActiveProjectId(id);
+    setSelectedDeviceIdState(project.selectedDeviceId);
+    setSelectedColorIdState(project.selectedColorId);
+    setExportSizeIdState(project.exportSizeId);
+    setScreenshotsState(project.screenshots);
+    setActiveScreenshotIdState(project.activeScreenshotId);
+    setHeadlineFontSizeState(project.headlineFontSize);
+    setSubheadlineFontSizeState(project.subheadlineFontSize);
+    setSelectedElement(null);
+  };
+
+  const importProject = (project: Project) => {
+    setProjects((prev) => [...prev, project]);
+    setActiveProjectId(project.id);
     setSelectedDeviceIdState(project.selectedDeviceId);
     setSelectedColorIdState(project.selectedColorId);
     setExportSizeIdState(project.exportSizeId);
@@ -717,6 +731,7 @@ export const EditorProvider = ({ children }: { children: ReactNode }) => {
         renameProject,
         deleteProject,
         switchProject,
+        importProject,
 
         isFontPickerOpen,
         setIsFontPickerOpen,
