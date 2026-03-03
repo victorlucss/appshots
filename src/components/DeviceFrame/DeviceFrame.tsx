@@ -45,17 +45,20 @@ export const DeviceFrame = ({ screenshot }: DeviceFrameProps) => {
   const isSamsungDevice = selectedDevice.id.startsWith("samsung-");
   const isSamsungTablet = selectedDevice.id.includes("tab");
 
+  // Compute bezel thickness from device screen inset
+  const bezelPercent = `${(selectedDevice.screenInset.left / selectedDevice.width) * 100}%`;
+
   // Memoized styles for performance
   const frameStyle = useMemo(
     () => ({
       aspectRatio: `${selectedDevice.width} / ${selectedDevice.height}`,
       background: getFrameBackground(selectedColor),
       borderRadius: selectedDevice.frameRadius.outer,
-      padding: "1.2%",
+      padding: bezelPercent,
       boxShadow: SHADOWS.frame,
       border: "1px solid rgba(0,0,0,0.1)",
     }),
-    [selectedDevice, selectedColor],
+    [selectedDevice, selectedColor, bezelPercent],
   );
 
   const screenStyle = useMemo(

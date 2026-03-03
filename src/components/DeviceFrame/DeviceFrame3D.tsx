@@ -46,18 +46,21 @@ export const DeviceFrame3D = ({ screenshot }: DeviceFrame3DProps) => {
     [selectedColor],
   );
 
+  // Compute bezel thickness from device screen inset
+  const bezelPercent = `${(selectedDevice.screenInset.left / selectedDevice.width) * 100}%`;
+
   const frameStyle = useMemo(
     () => ({
       aspectRatio: `${selectedDevice.width} / ${selectedDevice.height}`,
       background: frameBackground,
       borderRadius: selectedDevice.frameRadius.outer,
-      padding: "1.2%",
+      padding: bezelPercent,
       boxShadow: SHADOWS.frame,
       border: "1px solid rgba(0,0,0,0.1)",
       transform: `translateZ(${EDGE_DEPTH / 2}px)`,
       backfaceVisibility: "hidden" as const,
     }),
-    [selectedDevice, selectedColor, frameBackground],
+    [selectedDevice, selectedColor, frameBackground, bezelPercent],
   );
 
   const screenStyle = useMemo(

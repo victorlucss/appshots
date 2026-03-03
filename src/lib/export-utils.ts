@@ -572,7 +572,7 @@ export const exportScreenshots = async ({
     const cornerRadiusX = deviceWidthPx * outerRadiusXPct;
     const cornerRadiusY = deviceHeightPx * outerRadiusYPct;
     const frameRadius = Math.min(cornerRadiusX, cornerRadiusY);
-    const bezelThickness = deviceWidthPx * 0.012;
+    const bezelThickness = deviceWidthPx * (selectedDevice.screenInset.left / selectedDevice.width);
     const isSamsungDevice = selectedDevice.id.startsWith("samsung-");
 
     if (deviceStyle === "3d") {
