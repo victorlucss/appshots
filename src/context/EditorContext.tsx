@@ -59,6 +59,7 @@ interface EditorContextType {
     element: { type: "headline" | "subheadline" | "image"; id?: string } | null,
   ) => void;
   isDragging: boolean;
+  snapGuides: { x: boolean; y: boolean };
   headlineFontSize: number;
   setHeadlineFontSize: (size: number) => void;
   subheadlineFontSize: number;
@@ -81,11 +82,17 @@ interface EditorContextType {
   // Actions
   updateActiveScreenshot: (updates: Partial<Screenshot>) => void;
   addScreenshot: () => void;
+  duplicateScreenshot: (id: string) => void;
   removeScreenshot: (id: string) => void;
   handleElementMouseDown: (
     e: React.MouseEvent,
     type: "headline" | "subheadline" | "image",
     id?: string,
+  ) => void;
+  handleResizeMouseDown: (
+    e: React.MouseEvent,
+    type: "headline" | "subheadline",
+    side: "left" | "right",
   ) => void;
   handleElementMouseMove: (e: MouseEvent) => void;
   handleElementMouseUp: () => void;
@@ -223,11 +230,17 @@ export const EditorProvider = ({ children }: { children: ReactNode }) => {
   } | null>(null);
 
   const [isDragging, setIsDragging] = useState(false);
+  const [snapGuides, setSnapGuides] = useState({ x: false, y: false });
+  const snapGuidesRef = useRef({ x: false, y: false });
   const dragStartPos = useRef({ x: 0, y: 0 });
   const dragStartElementPos = useRef({ x: 0, y: 0 });
   const dragContainerSize = useRef({ width: 0, height: 0 });
   const rafId = useRef<number | null>(null);
   const pendingUpdate = useRef<{ x: number; y: number } | null>(null);
+  const dragMode = useRef<"move" | "resize">("move");
+  const dragStartWidth = useRef(0);
+  const dragResizeDirection = useRef<1 | -1>(1);
+  const pendingWidthUpdate = useRef<number | null>(null);
 
   const overlayImageInputRef = useRef<HTMLInputElement>(null);
 
@@ -400,6 +413,26 @@ export const EditorProvider = ({ children }: { children: ReactNode }) => {
     setActiveScreenshotId(newScreenshot.id);
   };
 
+  const duplicateScreenshot = (id: string) => {
+    const source = screenshots.find((s) => s.id === id);
+    if (!source) return;
+    const duplicate: Screenshot = {
+      ...source,
+      id: generateId(),
+      overlayImages: source.overlayImages.map((img) => ({
+        ...img,
+        id: generateId(),
+        shadow: { ...img.shadow },
+      })),
+      deviceShadow: { ...source.deviceShadow },
+    };
+    const index = screenshots.findIndex((s) => s.id === id);
+    const newScreenshots = [...screenshots];
+    newScreenshots.splice(index + 1, 0, duplicate);
+    setScreenshots(newScreenshots);
+    setActiveScreenshotId(duplicate.id);
+  };
+
   const handleElementMouseDown = (
     e: React.MouseEvent,
     type: "headline" | "subheadline" | "image",
@@ -435,8 +468,50 @@ export const EditorProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const handleResizeMouseDown = (
+    e: React.MouseEvent,
+    type: "headline" | "subheadline",
+    side: "left" | "right",
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (previewRef.current) {
+      const rect = previewRef.current.getBoundingClientRect();
+      dragContainerSize.current = { width: rect.width, height: rect.height };
+    }
+
+    dragMode.current = "resize";
+    dragResizeDirection.current = side === "right" ? 1 : -1;
+    setIsDragging(true);
+    setSelectedElement({ type });
+    dragStartPos.current = { x: e.clientX, y: e.clientY };
+
+    if (type === "headline") {
+      dragStartWidth.current = activeScreenshot.headlineWidth;
+    } else {
+      dragStartWidth.current = activeScreenshot.subheadlineWidth;
+    }
+  };
+
   const applyDragUpdate = useCallback(() => {
-    if (!pendingUpdate.current || !selectedElement) return;
+    if (!selectedElement) return;
+
+    if (dragMode.current === "resize" && pendingWidthUpdate.current !== null) {
+      const newWidth = pendingWidthUpdate.current;
+      if (selectedElement.type === "headline") {
+        updateActiveScreenshot({ headlineWidth: newWidth });
+      } else if (selectedElement.type === "subheadline") {
+        updateActiveScreenshot({ subheadlineWidth: newWidth });
+      }
+      pendingWidthUpdate.current = null;
+      rafId.current = null;
+      return;
+    }
+
+    if (!pendingUpdate.current) return;
+
+    setSnapGuides({ ...snapGuidesRef.current });
 
     const { x: newX, y: newY } = pendingUpdate.current;
 
@@ -468,13 +543,36 @@ export const EditorProvider = ({ children }: { children: ReactNode }) => {
       const { width, height } = dragContainerSize.current;
       if (width === 0 || height === 0) return;
 
-      const deltaX = ((e.clientX - dragStartPos.current.x) / width) * 100;
-      const deltaY = ((e.clientY - dragStartPos.current.y) / height) * 100;
+      if (dragMode.current === "resize") {
+        const deltaX = ((e.clientX - dragStartPos.current.x) / width) * 100;
+        const newWidth = Math.max(
+          10,
+          dragStartWidth.current + deltaX * 2 * dragResizeDirection.current,
+        );
+        pendingWidthUpdate.current = newWidth;
+      } else {
+        const deltaX = ((e.clientX - dragStartPos.current.x) / width) * 100;
+        const deltaY = ((e.clientY - dragStartPos.current.y) / height) * 100;
 
-      const newX = dragStartElementPos.current.x + deltaX;
-      const newY = dragStartElementPos.current.y + deltaY;
+        let newX = dragStartElementPos.current.x + deltaX;
+        let newY = dragStartElementPos.current.y + deltaY;
 
-      pendingUpdate.current = { x: newX, y: newY };
+        const snapThreshold = 1.5;
+        if (Math.abs(newX - 50) < snapThreshold) {
+          newX = 50;
+          snapGuidesRef.current.x = true;
+        } else {
+          snapGuidesRef.current.x = false;
+        }
+        if (Math.abs(newY - 50) < snapThreshold) {
+          newY = 50;
+          snapGuidesRef.current.y = true;
+        } else {
+          snapGuidesRef.current.y = false;
+        }
+
+        pendingUpdate.current = { x: newX, y: newY };
+      }
 
       if (rafId.current === null) {
         rafId.current = requestAnimationFrame(applyDragUpdate);
@@ -485,13 +583,16 @@ export const EditorProvider = ({ children }: { children: ReactNode }) => {
 
   const handleElementMouseUp = useCallback(() => {
     setIsDragging(false);
+    snapGuidesRef.current = { x: false, y: false };
+    setSnapGuides({ x: false, y: false });
     if (rafId.current !== null) {
       cancelAnimationFrame(rafId.current);
       rafId.current = null;
     }
-    if (pendingUpdate.current) {
+    if (pendingUpdate.current || pendingWidthUpdate.current !== null) {
       applyDragUpdate();
     }
+    dragMode.current = "move";
   }, [applyDragUpdate]);
 
   // Set up global mouse listeners for dragging
@@ -733,6 +834,7 @@ export const EditorProvider = ({ children }: { children: ReactNode }) => {
         selectedElement,
         setSelectedElement,
         isDragging,
+        snapGuides,
         headlineFontSize,
         setHeadlineFontSize,
         subheadlineFontSize,
@@ -749,8 +851,10 @@ export const EditorProvider = ({ children }: { children: ReactNode }) => {
         exportSize,
         updateActiveScreenshot,
         addScreenshot,
+        duplicateScreenshot,
         removeScreenshot,
         handleElementMouseDown,
+        handleResizeMouseDown,
         handleElementMouseMove,
         handleElementMouseUp,
         addOverlayImage,

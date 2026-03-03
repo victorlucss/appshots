@@ -69,16 +69,16 @@ export const RightSidebar = () => {
 
         <LayoutSection
           screenshot={activeScreenshot}
+          onUpdateScreenshot={updateActiveScreenshot}
+        />
+
+        <ContentSection
+          screenshot={activeScreenshot}
           headlineFontSize={headlineFontSize}
           subheadlineFontSize={subheadlineFontSize}
           onUpdateScreenshot={updateActiveScreenshot}
           onHeadlineSizeChange={setHeadlineFontSize}
           onSubheadlineSizeChange={setSubheadlineFontSize}
-        />
-
-        <ContentSection
-          screenshot={activeScreenshot}
-          onUpdateScreenshot={updateActiveScreenshot}
         />
 
         <AppearanceSection

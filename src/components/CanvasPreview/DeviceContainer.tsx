@@ -6,6 +6,7 @@
  */
 
 import type { Screenshot } from "../../types";
+import { useEditor } from "../../context/EditorContext";
 import { DeviceFrame } from "../DeviceFrame";
 import { DeviceFrame3D } from "../DeviceFrame/DeviceFrame3D";
 import { getDropShadowFilter } from "./utils";
@@ -14,6 +15,8 @@ import { Z_INDEX } from "./constants";
 interface DeviceContainerProps {
   /** Screenshot data containing device settings */
   screenshot: Screenshot;
+  /** Whether this device is interactive (active screenshot) */
+  isInteractive?: boolean;
 }
 
 /**
@@ -22,12 +25,20 @@ interface DeviceContainerProps {
  * Handles device positioning, scale, rotation/3D perspective, and shadow effects.
  * Renders either a flat DeviceFrame or a 3D DeviceFrame3D based on deviceStyle.
  */
-export const DeviceContainer = ({ screenshot }: DeviceContainerProps) => {
+export const DeviceContainer = ({ screenshot, isInteractive }: DeviceContainerProps) => {
+  const { fileInputRef } = useEditor();
   const is3D = screenshot.deviceStyle === "3d";
+
+  const handleClick = (e: React.MouseEvent) => {
+    if (!isInteractive) return;
+    e.stopPropagation();
+    fileInputRef.current?.click();
+  };
 
   return (
     <div
-      className="absolute left-1/2"
+      className={`absolute left-1/2${isInteractive ? " cursor-pointer" : ""}`}
+      onClick={handleClick}
       style={{
         width: `${screenshot.deviceScale}%`,
         top: `${screenshot.deviceOffsetY}%`,

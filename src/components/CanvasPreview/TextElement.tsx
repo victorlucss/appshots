@@ -31,6 +31,8 @@ interface TextElementProps {
   isInteractive: boolean;
   /** Handler for mouse down event */
   onMouseDown: (e: React.MouseEvent) => void;
+  /** Handler for resize mouse down event */
+  onResizeMouseDown?: (e: React.MouseEvent, side: "left" | "right") => void;
 }
 
 /**
@@ -68,34 +70,58 @@ export const TextElement = ({
   isSelected,
   isInteractive,
   onMouseDown,
+  onResizeMouseDown,
 }: TextElementProps) => {
   const isHeadline = type === "headline";
 
   return (
     <div
       data-draggable-element={type}
-      className={`absolute cursor-move text-center select-none whitespace-pre-wrap overflow-hidden ${
-        isHeadline ? "font-bold" : "font-semibold"
-      }`}
+      className="absolute select-none"
       style={{
         left: `${x}%`,
         top: `${y}%`,
         transform: "translateX(-50%)",
         width: `${width}%`,
-        maxWidth: `${width}%`,
-        fontSize: `${fontSize}px`,
-        lineHeight: 1.1,
-        color,
-        fontFamily: `'${fontFamily}', sans-serif`,
-        wordWrap: "break-word",
-        overflowWrap: "break-word",
         zIndex: Z_INDEX.text,
-        padding: "4px",
-        borderRadius: "4px",
-        ...getTextSelectionStyles(isSelected),
       }}
-      onMouseDown={isInteractive ? onMouseDown : undefined}
-      dangerouslySetInnerHTML={{ __html: content }}
-    />
+    >
+      <div
+        className={`cursor-move text-center whitespace-pre-wrap overflow-hidden ${
+          isHeadline ? "font-bold" : "font-semibold"
+        }`}
+        style={{
+          width: "100%",
+          maxWidth: "100%",
+          fontSize: `${fontSize}px`,
+          lineHeight: 1.1,
+          color,
+          fontFamily: `'${fontFamily}', sans-serif`,
+          wordWrap: "break-word",
+          overflowWrap: "break-word",
+          padding: "4px",
+          borderRadius: "4px",
+          ...getTextSelectionStyles(isSelected),
+        }}
+        onMouseDown={isInteractive ? onMouseDown : undefined}
+        dangerouslySetInnerHTML={{ __html: content }}
+      />
+      {isSelected && isInteractive && (
+        <>
+          <div
+            className="absolute top-0 left-0 w-2 h-full cursor-ew-resize"
+            style={{ zIndex: Z_INDEX.text + 1 }}
+            data-draggable-element={type}
+            onMouseDown={(e) => onResizeMouseDown?.(e, "left")}
+          />
+          <div
+            className="absolute top-0 right-0 w-2 h-full cursor-ew-resize"
+            style={{ zIndex: Z_INDEX.text + 1 }}
+            data-draggable-element={type}
+            onMouseDown={(e) => onResizeMouseDown?.(e, "right")}
+          />
+        </>
+      )}
+    </div>
   );
 };

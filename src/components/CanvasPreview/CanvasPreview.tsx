@@ -32,7 +32,9 @@ export const CanvasPreview = () => {
     setActiveScreenshotId,
     setSelectedElement,
     removeScreenshot,
+    duplicateScreenshot,
     handleElementMouseDown,
+    handleResizeMouseDown,
     handleElementMouseUp,
     getBackgroundStyle,
     addScreenshot,
@@ -43,6 +45,7 @@ export const CanvasPreview = () => {
     subheadlineFontSize,
     setPreviewDimensions,
     exportSize,
+    snapGuides,
   } = useEditor();
 
   // Track preview dimensions for export scaling
@@ -84,9 +87,12 @@ export const CanvasPreview = () => {
                 }
               }}
               onRemove={() => removeScreenshot(screenshot.id)}
+              onDuplicate={() => duplicateScreenshot(screenshot.id)}
               onDeselect={() => setSelectedElement(null)}
               onElementMouseDown={handleElementMouseDown}
+              onResizeMouseDown={handleResizeMouseDown}
               onElementMouseUp={handleElementMouseUp}
+              snapGuides={snapGuides}
             />
           ))}
         </div>

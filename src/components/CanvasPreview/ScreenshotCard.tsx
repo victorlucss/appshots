@@ -5,6 +5,7 @@
  */
 
 import type { RefObject } from "react";
+import { Copy } from "lucide-react";
 import type { Screenshot, ExportSize } from "../../types";
 import { RemoveButton } from "./RemoveButton";
 import { OverlayImage } from "./OverlayImage";
@@ -41,6 +42,8 @@ interface ScreenshotCardProps {
   onSelect: () => void;
   /** Handler for removing this screenshot */
   onRemove: () => void;
+  /** Handler for duplicating this screenshot */
+  onDuplicate: () => void;
   /** Handler for deselecting elements */
   onDeselect: () => void;
   /** Handler for element mouse down */
@@ -49,8 +52,16 @@ interface ScreenshotCardProps {
     type: "headline" | "subheadline" | "image",
     id?: string,
   ) => void;
+  /** Handler for resize mouse down */
+  onResizeMouseDown: (
+    e: React.MouseEvent,
+    type: "headline" | "subheadline",
+    side: "left" | "right",
+  ) => void;
   /** Handler for element mouse up */
   onElementMouseUp: () => void;
+  /** Snap-to-center guide visibility */
+  snapGuides: { x: boolean; y: boolean };
 }
 
 /**
@@ -73,9 +84,12 @@ export const ScreenshotCard = ({
   getBackgroundStyle,
   onSelect,
   onRemove,
+  onDuplicate,
   onDeselect,
   onElementMouseDown,
+  onResizeMouseDown,
   onElementMouseUp,
+  snapGuides,
 }: ScreenshotCardProps) => {
   // Split overlay images by layer
   const behindImages = screenshot.overlayImages.filter(
@@ -110,8 +124,43 @@ export const ScreenshotCard = ({
         aspectRatio: `${exportSize.width}/${exportSize.height}`,
       }}
     >
-      {/* Remove button */}
-      {canRemove && <RemoveButton onRemove={onRemove} />}
+      {/* Card action buttons */}
+      <div className="absolute top-2 right-2 flex gap-1 z-10">
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onDuplicate();
+          }}
+          className="w-6 h-6 bg-black/50 hover:bg-black/70 rounded-full flex items-center justify-center text-white"
+        >
+          <Copy className="w-3 h-3" />
+        </button>
+        {canRemove && <RemoveButton onRemove={onRemove} />}
+      </div>
+
+      {/* Snap-to-center guide lines */}
+      {isActive && snapGuides.x && (
+        <div
+          className="absolute top-0 bottom-0 pointer-events-none"
+          style={{
+            left: "50%",
+            width: 1,
+            background: "rgba(251, 113, 133, 0.7)",
+            zIndex: 200,
+          }}
+        />
+      )}
+      {isActive && snapGuides.y && (
+        <div
+          className="absolute left-0 right-0 pointer-events-none"
+          style={{
+            top: "50%",
+            height: 1,
+            background: "rgba(251, 113, 133, 0.7)",
+            zIndex: 200,
+          }}
+        />
+      )}
 
       {/* Content layer */}
       <div className="absolute inset-0 select-none">
@@ -145,6 +194,7 @@ export const ScreenshotCard = ({
           isSelected={isElementSelected(isActive, selectedElement, "headline")}
           isInteractive={isActive}
           onMouseDown={(e) => onElementMouseDown(e, "headline")}
+          onResizeMouseDown={(e, side) => onResizeMouseDown(e, "headline", side)}
         />
 
         {/* Subheadline */}
@@ -164,10 +214,13 @@ export const ScreenshotCard = ({
           )}
           isInteractive={isActive}
           onMouseDown={(e) => onElementMouseDown(e, "subheadline")}
+          onResizeMouseDown={(e, side) =>
+            onResizeMouseDown(e, "subheadline", side)
+          }
         />
 
         {/* Device */}
-        <DeviceContainer screenshot={screenshot} />
+        <DeviceContainer screenshot={screenshot} isInteractive={isActive} />
 
         {/* Overlay images in front of device */}
         {frontImages.map((image, index) => (
